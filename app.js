@@ -31,7 +31,7 @@ async function renderPageImage(pageNumber){
 async function loadPdf(source,name="Publication",url=""){
   loading(true,"Opening publication…","Reading PDF");
   try{
-    if(pageFlip){pageFlip.destroy();pageFlip=null}pageImageUrls.forEach(URL.revokeObjectURL);pageImageUrls=[];els.flipbook.textContent="";els.thumbGrid.textContent="";
+    if(pageFlip){pageFlip.destroy();pageFlip=null}pageImageUrls.forEach(URL.revokeObjectURL);pageImageUrls=[];els.flipbook.textContent="";bookCenterOffset=0;els.flipbook.style.transform="translateX(0px)";els.thumbGrid.textContent="";
     const lib=await pdfjs();pdfDoc=await lib.getDocument(source).promise;currentUrl=url;
     els.publicationTitle.textContent=name.replace(/\.pdf$/i,"");document.title=els.publicationTitle.textContent;els.welcome.hidden=true;els.controlDock.hidden=false;els.downloadButton.hidden=config.allowDownload===false||!url;
     if(url){els.downloadButton.href=url;els.downloadButton.download=name}
@@ -51,14 +51,31 @@ async function loadPdf(source,name="Publication",url=""){
     const limits=getBookLimits(aspect);
     pageFlip=new window.St.PageFlip(els.flipbook,{width:pageWidth,height:pageHeight,size:"stretch",minWidth:limits.minWidth,maxWidth:limits.maxWidth,minHeight:limits.minHeight,maxHeight:limits.maxHeight,showCover:true,usePortrait:true,mobileScrollSupport:false,autoSize:true,drawShadow:true,maxShadowOpacity:.62,flippingTime:950,clickEventForward:true,swipeDistance:24,showPageCorners:true,disableFlipByClick:false});
     const nativeStartUserTouch=pageFlip.startUserTouch.bind(pageFlip);pageFlip.startUserTouch=point=>{if(!pinchSession&&Date.now()>=ignoreTapUntil)nativeStartUserTouch(point)};
-    pageFlip.loadFromHTML(pages);pageFlip.on("flip",e=>update(internalToPdf(e.data)));pageFlip.on("changeOrientation",()=>setTimeout(()=>centerBook(Number(els.pageInput.value)||1),80));update(1);buildThumbs();fitBook();setTimeout(()=>centerBook(1),120);loading(false);
+    pageFlip.loadFromHTML(pages);pageFlip.on("flip",e=>{const p=internalToPdf(e.data);update(p);setTimeout(()=>centerBook(p),1000)});pageFlip.on("changeOrientation",()=>setTimeout(()=>centerBook(Number(els.pageInput.value)||1),80));update(1);buildThumbs();fitBook();setTimeout(()=>centerBook(1),120);loading(false);
   }catch(e){error(e.message||"This PDF could not be opened.")}
 }
 
 function update(page){if(!pdfDoc)return;els.viewerShell.classList.toggle("book-closed-front",page===1);els.viewerShell.classList.toggle("book-closed-back",page===pdfDoc.numPages);els.pageInput.value=page;els.pageTotal.textContent=`/ ${pdfDoc.numPages}`;els.pageStatus.textContent=`Page ${page} of ${pdfDoc.numPages}`;[els.previousPage,els.dockPrevious,els.firstPage].forEach(b=>b.disabled=page<=1);[els.nextPage,els.dockNext,els.lastPage].forEach(b=>b.disabled=page>=pdfDoc.numPages);document.querySelectorAll(".thumb").forEach(t=>t.classList.toggle("active",Number(t.dataset.page)===page));setTimeout(()=>centerBook(page),40)}
 function pdfToInternal(page){return hasBackPadding&&page===pdfDoc.numPages?page:page-1}
 function internalToPdf(index){if(hasBackPadding&&index===pdfDoc.numPages-1)return pdfDoc.numPages-1;if(hasBackPadding&&index>=pdfDoc.numPages)return pdfDoc.numPages;return Math.min(index+1,pdfDoc.numPages)}
-function centerBook(page){const frame=els.flipbook.querySelector(".stf__parent");if(!frame||!pdfDoc)return;if(isTouchDevice()||Math.min(innerWidth,innerHeight)<=780){els.flipbook.style.transform="translateX(0px)";return}const quarter=frame.offsetWidth/4;const offset=page===1?-quarter:page===pdfDoc.numPages?quarter:0;els.flipbook.style.transform=`translateX(${offset}px)`}
+// Centre the visible pages, not the PageFlip container (which includes a hidden half
+// when the front or back cover is closed). Works on desktop and touch devices.
+let bookCenterOffset=0;
+function centerBook(page){
+  const frame=els.flipbook.querySelector(".stf__parent");
+  if(!frame||!pdfDoc||!pageFlip)return;
+  const stage=els.dropZone.getBoundingClientRect();
+  const rect=frame.getBoundingClientRect();
+  const scale=rect.width/(frame.offsetWidth||1);
+  if(!Number.isFinite(scale)||scale<=0)return;
+  const portrait=pageFlip.getOrientation?.()==="portrait";
+  const visibleFraction=portrait?.5:page===1?.75:page===pdfDoc.numPages?.25:.5;
+  const visibleCenter=rect.left+rect.width*visibleFraction;
+  // Remove the previous translation from the measured position to avoid drift.
+  const target=(stage.left+stage.width/2-visibleCenter)/scale+bookCenterOffset;
+  bookCenterOffset=Math.round(target*100)/100;
+  els.flipbook.style.transform=`translateX(${bookCenterOffset}px)`;
+}
 function fitBook(){const base=isMobileLandscape()?.78:1;els.bookMount.style.setProperty("--zoom",base*zoom);els.bookMount.style.setProperty("--pan-x",`${panX}px`);els.bookMount.style.setProperty("--pan-y",`${panY}px`)}
 function touchDistance(a,b){return Math.hypot(b.clientX-a.clientX,b.clientY-a.clientY)}
 function touchMidpoint(a,b){return{x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2}}

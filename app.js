@@ -5,6 +5,11 @@ const pdfjsUrl="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mj
 const workerUrl="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs";
 let pdfDoc=null,pageFlip=null,currentUrl="",objectUrl="",zoom=1,hasBackPadding=false,pageImageUrls=[],panX=0,panY=0,pinch=null,pinchSession=false,lastTap=0,ignoreTapUntil=0;
 
+// Keep PageFlip's width and height bounds in the same ratio as the PDF.
+function getBookLimits(aspect){
+  const minWidth=100,maxWidth=1400;
+  return {minWidth,maxWidth,minHeight:Math.max(1,Math.floor(minWidth/aspect)),maxHeight:Math.ceil(maxWidth/aspect)};
+}
 function isTouchDevice(){return navigator.maxTouchPoints>0||matchMedia("(pointer: coarse)").matches||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)}
 function isMobileLandscape(){return isTouchDevice()&&innerWidth>innerHeight}
 function syncViewportMode(){els.viewerShell.classList.toggle("mobile-landscape",isMobileLandscape());fitBook();if(pdfDoc)setTimeout(()=>centerBook(Number(els.pageInput.value)||1),60)}
@@ -38,7 +43,13 @@ async function loadPdf(source,name="Publication",url=""){
       page.append(await renderPageImage(n));const label=document.createElement("span");label.className="page-number";label.textContent=n;page.append(label);els.flipbook.append(page);pages.push(page);
     }
     if(!window.St?.PageFlip)throw new Error("The page-turn engine did not load. Refresh and try again.");
-    pageFlip=new window.St.PageFlip(els.flipbook,{width:695,height:900,size:"stretch",minWidth:140,maxWidth:1000,minHeight:180,maxHeight:1450,showCover:true,usePortrait:true,mobileScrollSupport:false,autoSize:true,drawShadow:true,maxShadowOpacity:.62,flippingTime:950,clickEventForward:true,swipeDistance:24,showPageCorners:true,disableFlipByClick:false});
+    // A new booklet takes its proportions from its PDF, not from a previous booklet.
+    // PageFlip requires one common size for a spread; calculate that size from page 1.
+    const firstPage=await pdfDoc.getPage(1),firstViewport=firstPage.getViewport({scale:1});
+    const aspect=firstViewport.width/firstViewport.height;
+    const pageWidth=700,pageHeight=Math.round(pageWidth/aspect);
+    const limits=getBookLimits(aspect);
+    pageFlip=new window.St.PageFlip(els.flipbook,{width:pageWidth,height:pageHeight,size:"stretch",minWidth:limits.minWidth,maxWidth:limits.maxWidth,minHeight:limits.minHeight,maxHeight:limits.maxHeight,showCover:true,usePortrait:true,mobileScrollSupport:false,autoSize:true,drawShadow:true,maxShadowOpacity:.62,flippingTime:950,clickEventForward:true,swipeDistance:24,showPageCorners:true,disableFlipByClick:false});
     const nativeStartUserTouch=pageFlip.startUserTouch.bind(pageFlip);pageFlip.startUserTouch=point=>{if(!pinchSession&&Date.now()>=ignoreTapUntil)nativeStartUserTouch(point)};
     pageFlip.loadFromHTML(pages);pageFlip.on("flip",e=>update(internalToPdf(e.data)));pageFlip.on("changeOrientation",()=>setTimeout(()=>centerBook(Number(els.pageInput.value)||1),80));update(1);buildThumbs();fitBook();setTimeout(()=>centerBook(1),120);loading(false);
   }catch(e){error(e.message||"This PDF could not be opened.")}

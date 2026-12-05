@@ -76,7 +76,23 @@ function centerBook(page){
   bookCenterOffset=Math.round(target*100)/100;
   els.flipbook.style.transform=`translateX(${bookCenterOffset}px)`;
 }
-function fitBook(){const base=isMobileLandscape()?.78:1;els.bookMount.style.setProperty("--zoom",base*zoom);els.bookMount.style.setProperty("--pan-x",`${panX}px`);els.bookMount.style.setProperty("--pan-y",`${panY}px`)}
+// Fit the whole spread to the usable viewport, including its height. PageFlip's
+// stretch layout can otherwise produce a book taller than the screen on first load.
+// Manual zoom/pinch is layered on top of this initial automatic fit.
+function fitBook(){
+  const frame=els.flipbook.querySelector(".stf__parent");
+  const availableWidth=Math.max(1,els.bookMount.clientWidth-16);
+  const availableHeight=Math.max(1,els.bookMount.clientHeight-16);
+  const naturalWidth=frame?.offsetWidth||0;
+  const naturalHeight=frame?.offsetHeight||0;
+  const autoFit=naturalWidth>0&&naturalHeight>0
+    ?Math.min(1,availableWidth/naturalWidth,availableHeight/naturalHeight)
+    :1;
+  const base=autoFit*(isMobileLandscape()?.78:1);
+  els.bookMount.style.setProperty("--zoom",base*zoom);
+  els.bookMount.style.setProperty("--pan-x",`${panX}px`);
+  els.bookMount.style.setProperty("--pan-y",`${panY}px`);
+}
 function touchDistance(a,b){return Math.hypot(b.clientX-a.clientX,b.clientY-a.clientY)}
 function touchMidpoint(a,b){return{x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2}}
 function resetMobileZoom(){zoom=1;panX=0;panY=0;fitBook();els.pageStatus.textContent=pdfDoc?`Page ${els.pageInput.value} of ${pdfDoc.numPages}`:"Zoom reset"}

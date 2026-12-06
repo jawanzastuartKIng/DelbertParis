@@ -9,8 +9,8 @@ let pdfDoc=null,pageFlip=null,currentUrl="",objectUrl="",zoom=1,hasBackPadding=f
 // Size a PDF page from the *available space* before starting PageFlip.
 // On narrow screens the engine shows one page; on wider screens it shows two.
 function getInitialPageSize(aspect){
-  const width=Math.max(1,els.bookMount.clientWidth-24);
-  const height=Math.max(1,els.bookMount.clientHeight-24);
+  const width=Math.max(1,els.bookMount.clientWidth-8);
+  const height=Math.max(1,els.bookMount.clientHeight-8);
   const single=width<=780||isTouchDevice()&&innerWidth<=780;
   const pageWidth=Math.max(1,Math.floor(Math.min(single?width:width/2,height*aspect,1000)));
   return {width:pageWidth,height:Math.max(1,Math.floor(pageWidth/aspect))};
@@ -96,14 +96,14 @@ function centerBook(page){
 // Manual zoom/pinch is layered on top of this initial automatic fit.
 function fitBook(){
   const frame=els.flipbook.querySelector(".stf__parent");
-  const availableWidth=Math.max(1,els.bookMount.clientWidth-16);
-  const availableHeight=Math.max(1,els.bookMount.clientHeight-16);
+  const availableWidth=Math.max(1,els.bookMount.clientWidth-8);
+  const availableHeight=Math.max(1,els.bookMount.clientHeight-8);
   const naturalWidth=frame?.offsetWidth||0;
   const naturalHeight=frame?.offsetHeight||0;
   const autoFit=naturalWidth>0&&naturalHeight>0
     ?Math.min(1,availableWidth/naturalWidth,availableHeight/naturalHeight)
     :1;
-  const base=autoFit*(isMobileLandscape()?.78:1);
+  const base=autoFit;
   els.bookMount.style.setProperty("--zoom",base*zoom);
   els.bookMount.style.setProperty("--pan-x",`${panX}px`);
   els.bookMount.style.setProperty("--pan-y",`${panY}px`);

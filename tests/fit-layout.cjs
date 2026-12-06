@@ -2,10 +2,10 @@ const { chromium } = require('playwright');
 (async () => {
   const browser = await chromium.launch({headless:true,executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
   let failures=0;
-  for(const [site,width,height,mobile] of [['local',1504,1002,false],['local',1366,768,false],['local',390,844,true],['local',844,390,true],['published',1504,1002,false]]){
+  for(const [site,width,height,mobile] of [['local',1504,1002,false],['local',1366,768,false],['local',390,844,true],['local',844,390,true],['local-other-booklet',1504,1002,false],['published',1504,1002,false]]){
     const page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1});
     const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
-    await page.goto(site==='local'?'http://127.0.0.1:8765/':'https://jawanzastuartking.github.io/DelbertParis/?layoutTest=20261206',{waitUntil:'domcontentloaded',timeout:30000});
+    await page.goto(site==='published'?'https://jawanzastuartking.github.io/DelbertParis/?layoutTest=20261206':site==='local-other-booklet'?'http://127.0.0.1:8765/?pdf=lodge-magazine-2026.pdf':'http://127.0.0.1:8765/',{waitUntil:'domcontentloaded',timeout:30000});
     await page.waitForFunction(()=>document.querySelector('#pageStatus')?.textContent?.includes('Page 1 of'),{timeout:90000});
     await page.waitForTimeout(1800);
     const stats=await page.evaluate(()=>{

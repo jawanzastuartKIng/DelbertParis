@@ -14,7 +14,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save playwright@1.58.2
-      - run: npx playwright install --with-deps chromium
+      - run: command -v google-chrome || command -v chromium || true
       - name: Serve flipbook
         run: python3 -m http.server 8765 --bind 127.0.0.1 &
       - name: Test layout at desktop and mobile sizes

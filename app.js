@@ -3,6 +3,7 @@ const $=id=>document.getElementById(id);
 const els=Object.fromEntries(["viewerShell","publicationTitle","pageStatus","openButton","shareButton","fullscreenButton","dropZone","bookMount","flipbook","welcome","welcomeOpen","loading","loadingText","loadingProgress","dropMessage","controlDock","thumbButton","firstPage","previousPage","dockPrevious","pageInput","pageTotal","dockNext","nextPage","lastPage","zoomOut","zoomIn","downloadButton","thumbDrawer","closeThumbs","thumbGrid","fileInput"].map(id=>[id,$(id)]));
 const pdfjsUrl="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs";
 const workerUrl="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs";
+let layoutObserver=null;
 let pdfDoc=null,pageFlip=null,currentUrl="",objectUrl="",zoom=1,hasBackPadding=false,pageImageUrls=[],panX=0,panY=0,pinch=null,pinchSession=false,lastTap=0,ignoreTapUntil=0;
 
 // Size a PDF page from the *available space* before starting PageFlip.
@@ -35,7 +36,7 @@ async function renderPageImage(pageNumber){
 async function loadPdf(source,name="Publication",url=""){
   loading(true,"Opening publication…","Reading PDF");
   try{
-    if(pageFlip){pageFlip.destroy();pageFlip=null}pageImageUrls.forEach(URL.revokeObjectURL);pageImageUrls=[];els.flipbook.textContent="";bookCenterOffset=0;els.flipbook.style.transform="translateX(0px)";els.thumbGrid.textContent="";
+    if(pageFlip){pageFlip.destroy();pageFlip=null}pageImageUrls.forEach(URL.revokeObjectURL);pageImageUrls=[];zoom=1;panX=0;panY=0;els.flipbook.textContent="";bookCenterOffset=0;els.flipbook.style.transform="translateX(0px)";els.thumbGrid.textContent="";
     const lib=await pdfjs();pdfDoc=await lib.getDocument(source).promise;currentUrl=url;
     els.publicationTitle.textContent=name.replace(/\.pdf$/i,"");document.title=els.publicationTitle.textContent;els.welcome.hidden=true;els.controlDock.hidden=false;els.downloadButton.hidden=config.allowDownload===false||!url;
     if(url){els.downloadButton.href=url;els.downloadButton.download=name}
@@ -56,7 +57,16 @@ async function loadPdf(source,name="Publication",url=""){
     // larger than the viewport when the publication first appears.
     pageFlip=new window.St.PageFlip(els.flipbook,{width:pageSize.width,height:pageSize.height,size:"fixed",showCover:true,usePortrait:true,mobileScrollSupport:false,autoSize:true,drawShadow:true,maxShadowOpacity:.62,flippingTime:950,clickEventForward:true,swipeDistance:24,showPageCorners:true,disableFlipByClick:false});
     const nativeStartUserTouch=pageFlip.startUserTouch.bind(pageFlip);pageFlip.startUserTouch=point=>{if(!pinchSession&&Date.now()>=ignoreTapUntil)nativeStartUserTouch(point)};
-    pageFlip.loadFromHTML(pages);pageFlip.on("flip",e=>{const p=internalToPdf(e.data);update(p);setTimeout(()=>centerBook(p),1000)});pageFlip.on("changeOrientation",()=>setTimeout(()=>centerBook(Number(els.pageInput.value)||1),80));update(1);buildThumbs();fitBook();setTimeout(()=>centerBook(1),120);loading(false);
+    pageFlip.loadFromHTML(pages);pageFlip.on("flip",e=>{const p=internalToPdf(e.data);update(p);setTimeout(()=>centerBook(p),1000)});pageFlip.on("changeOrientation",()=>setTimeout(()=>{fitBook();centerBook(Number(els.pageInput.value)||1)},80));update(1);buildThumbs();fitBook();
+    // PageFlip may finalize its DOM dimensions after loadFromHTML. Watch both the
+    // stage and its rendered frame so the opening fit stays correct after layout.
+    layoutObserver?.disconnect();
+    layoutObserver=new ResizeObserver(()=>requestAnimationFrame(()=>{fitBook();centerBook(Number(els.pageInput.value)||1)}));
+    layoutObserver.observe(els.bookMount);
+    const renderedFrame=els.flipbook.querySelector(".stf__parent");
+    if(renderedFrame)layoutObserver.observe(renderedFrame);
+    setTimeout(()=>{fitBook();centerBook(1)},120);
+    loading(false);
   }catch(e){error(e.message||"This PDF could not be opened.")}
 }
 

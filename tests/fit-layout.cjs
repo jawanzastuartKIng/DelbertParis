@@ -18,6 +18,7 @@ const { chromium } = require('playwright');
     console.log('LAYOUT',JSON.stringify({site,width,height,mobile,...stats,errors}));
     if(!stats.cover||stats.cover.y < 35||stats.cover.y+stats.cover.height > height-35){console.error('FAIL cover not vertically fully visible');failures++}
     if(stats.cover && (stats.cover.x < 0 || stats.cover.x+stats.cover.width > width)){console.error('FAIL cover outside horizontal screen');failures++}
+    if(site==='local' && width===1504 && height===1002 && stats.cover && stats.cover.height < height*.93){console.error('FAIL cover not using almost full screen height');failures++}
     if(errors.some(e=>!e.includes('404'))){console.error('FAIL JS errors');failures++}
     await page.screenshot({path:'test-'+site+'-'+width+'x'+height+'.png',fullPage:true});
     await page.close();

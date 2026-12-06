@@ -2,7 +2,7 @@ name: Flipbook layout browser test
 on:
   push:
     branches:
-      - fix/verified-viewport-opening
+      - feature/maximize-book-screen-area
   pull_request:
     branches: [main]
 jobs:

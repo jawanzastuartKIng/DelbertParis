@@ -1,0 +1,28 @@
+name: Flipbook layout browser test
+on:
+  push:
+    branches:
+      - fix/verified-viewport-opening
+  pull_request:
+    branches: [main]
+jobs:
+  layout:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.58.2
+      - run: command -v google-chrome || command -v chromium || true
+      - name: Serve flipbook
+        run: |
+          nohup python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/flipbook-http.log 2>&1 < /dev/null &
+          sleep 2
+      - name: Test layout at desktop and mobile sizes
+        run: node tests/fit-layout.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: flipbook-layout-screenshots
+          path: test-*.png

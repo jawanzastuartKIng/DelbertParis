@@ -16,7 +16,9 @@ jobs:
       - run: npm install --no-save playwright@1.58.2
       - run: command -v google-chrome || command -v chromium || true
       - name: Serve flipbook
-        run: python3 -m http.server 8765 --bind 127.0.0.1 &
+        run: |
+          nohup python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/flipbook-http.log 2>&1 < /dev/null &
+          sleep 2
       - name: Test layout at desktop and mobile sizes
         run: node tests/fit-layout.cjs
       - uses: actions/upload-artifact@v4

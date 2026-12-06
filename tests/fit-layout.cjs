@@ -15,6 +15,11 @@ const { chromium } = require('playwright');
       const c=cover?.getBoundingClientRect();
       return {viewport:{width:innerWidth,height:innerHeight},stage:{x:s.x,y:s.y,width:s.width,height:s.height},frame:{x:p.x,y:p.y,width:p.width,height:p.height},cover:c?{x:c.x,y:c.y,width:c.width,height:c.height}:null,zoom:getComputedStyle(stage).transform,status:document.querySelector('#pageStatus').textContent};
     });
+    if(site==='published'){
+      const assetVersion=await page.locator('script[src*="app.js"]').getAttribute('src');
+      console.log('PUBLISHED_ASSET',assetVersion);
+      if(!assetVersion?.includes('20261206-verified-fit')){console.error('FAIL published site still serves old script reference');failures++}
+    }
     console.log('LAYOUT',JSON.stringify({site,width,height,mobile,...stats,errors}));
     if(!stats.cover||stats.cover.y < 35||stats.cover.y+stats.cover.height > height-35){console.error('FAIL cover not vertically fully visible');failures++}
     if(stats.cover && (stats.cover.x < 0 || stats.cover.x+stats.cover.width > width)){console.error('FAIL cover outside horizontal screen');failures++}
